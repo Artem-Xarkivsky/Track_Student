@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Заголовок страницы -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Мои дисциплины</h2>
+        <p class="text-muted">
+            {{ student_name }}
+        </p>
+    </div>
+    <a href="/" class="btn btn-outline-secondary">
+        На главную
+    </a>
+</div>
+
+<!-- Импорт данных из Excel -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5>Импорт из Excel</h5>
+        <p class="text-muted">
+            Выберите файл успеваемости из системы вуза.
+        </p>
+        <form
+            action="/disciplines/import"
+            method="post"
+            enctype="multipart/form-data"
+        >
+            <div class="mb-3">
+                <input
+                    type="file"
+                    name="file"
+                    accept=".xlsx"
+                    class="form-control"
+                    required
+                >
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+            >
+                Импортировать
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Общее кол-во дисциплин -->
+<div class="alert alert-info">
+
+    Всего импортировано дисциплин: {{ total }}
+
+</div>
+
+<!-- Группировка по семестрам -->
+{% for semester, subjects in semesters|dictsort %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+            Семестр {{ semester }}
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Дисциплина</th>
+                        <th>З.Е.</th>
+                        <th>Экзамен</th>
+                        <th>Зачёт</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for subject in subjects %}
+                    <tr>
+                        <td>
+                            {{ subject.name }}
+                        </td>
+                        <td>
+                            {{ subject.credits
+                               if subject.credits is not none
+                               else "—" }}
+                        </td>
+                        <td>
+                            {{ subject.exam
+                               if subject.exam is not none
+                               else "—" }}
+                        </td>
+                        <!-- Отображение оценки -->
+                        <td>
+                            {% if subject.credit == 1 %}
+                                <span class="badge bg-success">
+                                    Зачтено
+                                </span>
+
+                            {% elif subject.credit == 0 %}
+                                <span class="badge bg-danger">
+                                    Не зачтено
+                                </span>
+
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Сообщение об отсутствии данных -->
+{% if total == 0 %}
+<div class="alert alert-secondary">
+
+    Дисциплины пока не импортированы.
+    Загрузите Excel-файл.
+
+</div>
+{% endif %}
+{% endblock %}

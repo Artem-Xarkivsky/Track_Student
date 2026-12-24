@@ -1,0 +1,477 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Заголовок и выбор семестра -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <a href="/" class="text-decoration-none">
+            ← Личный кабинет
+        </a>
+        <h2 class="mt-2 mb-1">Моя успеваемость</h2>
+        <p class="text-muted mb-0">
+            {{ student.name }} · {{ student.group }}
+        </p>
+    </div>
+    <form method="get" action="/student/{{ student.id }}">
+        <label class="form-label small">Активный семестр</label>
+        <select
+            name="semester"
+            class="form-select"
+            onchange="this.form.submit()"
+        >
+            {% for sem in available_semesters %}
+            <option
+                value="{{ sem }}"
+                {% if sem == active_semester %}selected{% endif %}
+            >
+                Семестр {{ sem }}
+            </option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<!-- Текущая учебная неделя -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form action="/study/week" method="post">
+            <input
+                type="hidden"
+                name="semester"
+                value="{{ active_semester }}"
+            >
+            <div class="d-flex align-items-center flex-wrap gap-3">
+                <label class="fw-semibold">
+                    Текущая учебная неделя
+                </label>
+                <select
+                    name="week"
+                    class="form-select w-auto"
+                    onchange="this.form.submit()"
+                >
+                    {% for week in range(1, 22) %}
+                    <option
+                        value="{{ week }}"
+                        {% if week == current_week %}selected{% endif %}
+                    >
+                        Неделя {{ week }} / 21
+                    </option>
+                    {% endfor %}
+                </select>
+                <small class="text-muted">
+                    Рекомендации рассчитываются для выбранной недели
+                </small>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Основной интерфейс -->
+<div class="row g-4">
+    <div class="col-lg-4">
+
+        <!-- Отслеживаемые лабы -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="mb-2">Отслеживаемые лабораторные</h5>
+                <p class="text-muted small">
+                    Выберите дисциплины, за которыми хотите следить.
+                </p>
+                <div class="mb-3">
+                    {% for subject in subjects %}
+                        {% if subject.activity_stats.lab.total > 0 %}
+                        <form
+                            action="/disciplines/{{ subject.id }}/track"
+                            method="post"
+                            class="mb-2"
+                        >
+                            <input
+                                type="hidden"
+                                name="semester"
+                                value="{{ active_semester }}"
+                            >
+                            <button
+                                type="submit"
+                                class="btn btn-sm w-100 text-start
+                                {% if subject.is_tracked %}
+                                    btn-primary
+                                {% else %}
+                                    btn-outline-secondary
+                                {% endif %}"
+                            >
+                                {% if subject.is_tracked %}
+                                    ✓
+                                {% else %}
+                                    +
+                                {% endif %}
+
+                                {{ subject.name }}
+                            </button>
+                        </form>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+                <hr>
+                {% if tracked_subjects %}
+                    {% for subject in tracked_subjects %}
+                        {% set lab = subject.activity_stats.lab %}
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between gap-2">
+                                <strong class="small">
+                                    {{ subject.name }}
+                                </strong>
+                                <span class="badge bg-secondary">
+                                    {{ lab.done }}/{{ lab.total }}
+                                </span>
+                            </div>
+                            <div class="progress mt-2" style="height: 8px;">
+                                <div
+                                    class="progress-bar bg-success"
+                                    data-percent="{{ lab.percent }}"
+                                    style="width: 0%"
+                                ></div>
+                            </div>
+                            <small class="text-muted">
+                                Осталось лабораторных:
+                                {{ lab.total - lab.done }}
+                            </small>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small">
+                        Пока нет выбранных дисциплин.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Прогресс-бар по статистике семестра -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="mb-3">Прогресс семестра</h5>
+                {% set progress_labels = {
+                    "lab": "Лабораторные",
+                    "lecture": "Лекции",
+                    "practice": "Практики"
+                } %}
+                {% for key, item in progress.items() %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <small>{{ progress_labels[key] }}</small>
+                        <small>
+                            {{ item.done }} / {{ item.total }}
+                        </small>
+                    </div>
+                    <div class="progress mt-1" style="height: 8px;">
+                        <div
+                            class="progress-bar
+                            {% if key == 'lab' %}
+                                bg-success
+                            {% elif key == 'lecture' %}
+                                bg-warning
+                            {% else %}
+                                bg-primary
+                            {% endif %}"
+                            data-percent="{{ item.percent }}"
+                            style="width: 0%"
+                        ></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Средняя оценка -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <small class="text-muted">
+                    Средняя экзаменационная оценка
+                </small>
+                <h2 class="mt-2 mb-0">
+                    {{ average_grade
+                       if average_grade is not none
+                       else "—" }}
+                </h2>
+            </div>
+        </div>
+
+        <!-- Рекомендация -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5>Рекомендации</h5>
+                <p class="text-muted small">
+                    По состоянию на неделю {{ current_week }}
+                </p>
+                {% if recommendations %}
+                    {% for message in recommendations %}
+                    <div class="alert alert-warning small py-2">
+                        {{ message }}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="alert alert-success small">
+                        По текущим отметкам отставаний нет.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- План на текущую неделю -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5>План на неделю {{ current_week }}</h5>
+                {% if weekly_schedule %}
+                    {% for item in weekly_schedule %}
+                    <div class="border-bottom py-2">
+                        <strong class="small">
+                            {{ item.subject }}
+                        </strong>
+                        <div class="text-muted small">
+                            {{ item.day }} ·
+                            {% if item.type == "lab" %}
+                                Лабораторная №{{ item.number }}
+                            {% elif item.type == "practice" %}
+                                Практика №{{ item.number }}
+                            {% else %}
+                                Лекция №{{ item.number }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small">
+                        На эту неделю активности не запланированы.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Дисциплины</h4>
+            <span class="badge bg-secondary">
+                {{ subjects | length }}
+            </span>
+        </div>
+        <div class="accordion" id="subjectsAccordion">
+            {% for subject in subjects %}
+            <div class="accordion-item mb-2 border rounded shadow-sm">
+                <h2 class="accordion-header" id="heading{{ subject.id }}">
+                    <button
+                        class="accordion-button collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#subject{{ subject.id }}"
+                        aria-expanded="false"
+                        aria-controls="subject{{ subject.id }}"
+                    >
+                        <div class="w-100 me-2">
+                            <div class="fw-semibold">
+                                {{ subject.name }}
+                            </div>
+                            <small class="text-muted">
+                                {{ subject.assessment_type }}
+                                · {{ subject.assessment_result }}
+                            </small>
+                            <div class="small text-muted mt-1">
+
+                                ЛР:
+                                {{ subject.activity_stats.lab.done }}/{{ subject.activity_stats.lab.total }}
+
+                                · П:
+                                {{ subject.activity_stats.practice.done }}/{{ subject.activity_stats.practice.total }}
+
+                                · Л:
+                                {{ subject.activity_stats.lecture.done }}/{{ subject.activity_stats.lecture.total }}
+
+                            </div>
+                        </div>
+                    </button>
+                </h2>
+                <div
+                    id="subject{{ subject.id }}"
+                    class="accordion-collapse collapse"
+                    aria-labelledby="heading{{ subject.id }}"
+                    data-bs-parent="#subjectsAccordion"
+                >
+                    <div class="accordion-body">
+                        <h6 class="mb-3">Настройки расписания</h6>
+                        {% set activity_labels = {
+                            "lab": "Лабораторные",
+                            "lecture": "Лекции",
+                            "practice": "Практики"
+                        } %}
+                        {% for activity_type, config in subject.schedules.items() %}
+                        <form
+                            action="/schedule/{{ subject.id }}/update"
+                            method="post"
+                            class="border rounded p-3 mb-2"
+                        >
+                            <input
+                                type="hidden"
+                                name="activity_type"
+                                value="{{ activity_type }}"
+                            >
+                            <strong class="small">
+                                {{ activity_labels[activity_type] }}
+                            </strong>
+                            <div class="row g-2 mt-1">
+                                <div class="col-md-4">
+                                    <label class="form-label small">
+                                        День недели
+                                    </label>
+                                    <select
+                                        name="weekday"
+                                        class="form-select form-select-sm"
+                                    >
+                                        {% for day in weekdays %}
+                                        <option
+                                            value="{{ loop.index0 }}"
+                                            {% if loop.index0 == config.weekday %}
+                                                selected
+                                            {% endif %}
+                                        >
+                                            {{ day }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">
+                                        С недели
+                                    </label>
+                                    <input
+                                        type="number"
+                                        name="start_week"
+                                        min="1"
+                                        max="21"
+                                        value="{{ config.start_week }}"
+                                        class="form-control form-control-sm"
+                                        required
+                                    >
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">
+                                        По неделю
+                                    </label>
+                                    <input
+                                        type="number"
+                                        name="end_week"
+                                        min="1"
+                                        max="21"
+                                        value="{{ config.end_week }}"
+                                        class="form-control form-control-sm"
+                                        required
+                                    >
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <button
+                                        type="submit"
+                                        class="btn btn-primary btn-sm w-100"
+                                    >
+                                        OK
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                        {% endfor %}
+                        <hr class="my-4">
+                        <!-- Отметка на пару -->
+                        {% set labels = {
+                            "lab": "Лабораторные работы",
+                            "lecture": "Лекции",
+                            "practice": "Практические занятия"
+                        } %}
+                        {% for activity_type, marks in subject.activities.items() %}
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between">
+                                <strong class="small">
+                                    {{ labels[activity_type] }}
+                                </strong>
+                                <small class="text-muted">
+                                    {{ subject.activity_stats[activity_type].done }}
+                                    /
+                                    {{ subject.activity_stats[activity_type].total }}
+                                </small>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                {% for mark in marks %}
+                                <form
+                                    method="post"
+                                    action="/activity/{{ mark.id }}/status"
+                                    class="d-inline-flex align-items-center gap-2 mb-2"
+                                >
+                                    <span class="small text-muted">
+                                        №{{ mark.number }}
+                                    </span>
+                                    <select
+                                        name="status"
+                                        class="form-select form-select-sm"
+                                        style="width: 135px;"
+                                        onchange="this.form.submit()"
+                                    >
+                                        <option
+                                            value="pending"
+                                            {% if mark.status == "pending" %}selected{% endif %}
+                                        >
+                                            Не отмечено
+                                        </option>
+                                        <option
+                                            value="completed"
+                                            {% if mark.status == "completed" %}selected{% endif %}
+                                        >
+                                            {% if activity_type == "lab" %}
+                                                Сдана
+                                            {% else %}
+                                                Посещено
+                                            {% endif %}
+                                        </option>
+                                        <option
+                                            value="missed"
+                                            {% if mark.status == "missed" %}selected{% endif %}
+                                        >
+                                            {% if activity_type == "lab" %}
+                                                Не сдана
+                                            {% else %}
+                                                Пропущено
+                                            {% endif %}
+                                        </option>
+                                    </select>
+                                </form>
+                                {% endfor %}
+                                {% if not marks %}
+                                <small class="text-muted">
+                                    Нет активностей
+                                </small>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% if not subjects %}
+        <div class="alert alert-info">
+            В выбранном семестре нет дисциплин.
+            <a href="/disciplines">
+                Импортировать Excel
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Java-script для прогресс бара -->
+<script>
+document.querySelectorAll(
+    ".progress-bar[data-percent]"
+).forEach(bar => {
+    const percent = Number(bar.dataset.percent);
+    bar.style.width =
+        `${Math.max(0, Math.min(100, percent))}%`;
+
+});
+</script>
+{% endblock %}

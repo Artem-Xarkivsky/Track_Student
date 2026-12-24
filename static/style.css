@@ -1,0 +1,31 @@
+body {
+    font-family: Arial, sans-serif;
+}
+.card {
+    border: none;
+    border-radius: 12px;
+}
+.table {
+    vertical-align: middle;
+}
+.accordion-item {
+    overflow: hidden;
+}
+.accordion-button {
+    padding: 14px 16px;
+}
+.accordion-button:not(.collapsed) {
+    background: #eef4ff;
+    color: #1d3557;
+}
+.accordion-body {
+    padding: 16px;
+}
+.accordion-body .btn-sm {
+    min-width: 38px;
+}
+@media (max-width: 991px) {
+    .calendar-grid {
+        max-width: 420px;
+    }
+}

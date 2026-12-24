@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Личный кабинет</h2>
+        <p class="text-muted">
+            Добро пожаловать, {{ user.username }}!
+        </p>
+    </div>
+    <form action="/logout" method="post">
+        <button class="btn btn-outline-danger">
+            Выйти
+        </button>
+    </form>
+</div>
+
+{% if student %}
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5>{{ student.name }}</h5>
+        <p class="text-muted">
+            Группа: {{ student.group }}
+        </p>
+        <a href="/student/{{ student.id }}"
+           class="btn btn-primary">
+            Моя успеваемость
+        </a>
+        <a href="/disciplines"
+           class="btn btn-success">
+            Мои дисциплины
+        </a>
+    </div>
+</div>
+
+{% else %}
+<div class="alert alert-info">
+    Профиль студента пока не привязан.
+    Позже здесь появится возможность загрузить
+    академические данные из Excel.
+</div>
+{% endif %}
+{% endblock %}
